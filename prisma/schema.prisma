@@ -1,0 +1,135 @@
+// Prisma schema for OnboardFlow (v1)
+// Learn more: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Plan {
+  FREE
+  PRO
+}
+
+enum MemberRole {
+  OWNER
+  MEMBER
+}
+
+enum ProjectStatus {
+  ONBOARDING
+  IN_REVIEW
+  COMPLETED
+}
+
+enum ItemType {
+  FILE_UPLOAD
+  APPROVAL
+  INFO_INPUT
+}
+
+enum ItemStatus {
+  PENDING
+  SUBMITTED
+  APPROVED
+  CHANGES_REQUESTED
+}
+
+model User {
+  id           String   @id @default(cuid())
+  name         String?
+  email        String   @unique
+  passwordHash String
+  image        String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  memberships WorkspaceMember[]
+}
+
+model Workspace {
+  id                    String   @id @default(cuid())
+  name                  String
+  slug                  String   @unique
+  brandColor            String?
+  logoUrl               String?
+  plan                  Plan     @default(FREE)
+  lemonSqueezyCustomerId String?
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  members   WorkspaceMember[]
+  clients   Client[]
+  projects  Project[]
+}
+
+model WorkspaceMember {
+  id          String     @id @default(cuid())
+  workspaceId String
+  userId      String
+  role        MemberRole @default(OWNER)
+  createdAt   DateTime   @default(now())
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, userId])
+  @@index([userId])
+  @@index([workspaceId])
+}
+
+model Client {
+  id          String   @id @default(cuid())
+  workspaceId String
+  name        String
+  email       String
+  company     String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  projects  Project[]
+
+  @@index([workspaceId])
+}
+
+model Project {
+  id          String        @id @default(cuid())
+  workspaceId String
+  clientId    String
+  title       String
+  magicToken  String        @unique @default(uuid())
+  status      ProjectStatus @default(ONBOARDING)
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  workspace Workspace       @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  client    Client          @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  items     ChecklistItem[]
+
+  @@index([workspaceId])
+  @@index([clientId])
+  @@index([magicToken])
+}
+
+model ChecklistItem {
+  id          String     @id @default(cuid())
+  projectId   String
+  title       String
+  description String?
+  type        ItemType
+  status      ItemStatus @default(PENDING)
+  fileUrl     String?
+  clientNote  String?
+  order       Int        @default(0)
+  updatedAt   DateTime   @updatedAt
+  createdAt   DateTime   @default(now())
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([projectId])
+}
